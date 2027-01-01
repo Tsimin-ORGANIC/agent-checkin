@@ -4,7 +4,7 @@
 
 当前 App 的签到逻辑全部由 Kotlin/OkHttp 直接请求官方 HTTP 接口完成，WebView 只承担「打开官方登录页并取得会话/令牌」这一件事。
 
-因此“独立无 WebView APK”已经作为单独的 product flavor 实现（`nowebview`），与 WebView 版（`webview`）使用同一套签到、调度和存储代码，但完全不编译 WebView 相关代码。三种平台的自动化程度不同：
+因此“独立无 WebView APK”已经作为单独的 product flavor 实现（`nowebview`），与 WebView 版（`webview`）使用同一套签到、调度和存储代码，但不编译 WebView 登录页和 Cookie 桥接代码，项目源码不使用 `android.webkit`。三种平台的自动化程度不同：
 
 | 平台 | WebView 版登录 | 无 WebView 版登录 | 自动化程度 |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ GitHub Actions 同时构建两个可并存的 APK：
 - `app/src/main`：公共签到 API、数据模型、加密存储、WorkManager 调度、界面和 ViewModel，不引用 `android.webkit`。
 - `app/src/webview`：WebView 登录页、`CookieManager` 会话读取/清理、WebView 版文案。
 - `app/src/nowebview`：系统浏览器授权等待页、Qoder PAT 输入页、豆包 Cookie 输入页、无 WebView 会话桥接（空实现）、无 WebView 版文案。
-- 无 WebView 版使用 `androidx.browser` 启动 Custom Tabs；不引入任何 WebView 组件或 WebView 权限声明。
+- 无 WebView 版使用 `androidx.browser` 启动 Custom Tabs；不使用 WebView 组件，也不声明额外的 WebView 权限。
 
 ## 分平台说明
 

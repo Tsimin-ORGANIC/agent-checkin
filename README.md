@@ -5,7 +5,7 @@
 | 版本 | 说明 | applicationId |
 | --- | --- | --- |
 | **WebView 版** | 在应用内置 WebView 中完成三个平台的官方网页登录 | `com.agentcheckin.android` |
-| **无 WebView 版** | 不包含任何 WebView 组件；WorkBuddy 改用系统浏览器 / Custom Tabs 授权，Qoder 手动填写 PAT，豆包手动粘贴 Cookie | `com.agentcheckin.android.nowebview` |
+| **无 WebView 版** | 不使用内置 WebView；WorkBuddy 改用系统浏览器 / Custom Tabs 授权，Qoder 手动填写 PAT，豆包手动粘贴 Cookie | `com.agentcheckin.android.nowebview` |
 
 两个版本共用同一套签到逻辑、定时调度、加密存储和界面：
 
@@ -44,7 +44,7 @@ git push -u origin main
 - `agent-checkin-webview-release`：只有配置了签名密钥时才会生成。
 - `agent-checkin-nowebview-release`：只有配置了签名密钥时才会生成。
 
-两个版本使用不同的 `applicationId`，可以同时安装在同一台设备上。Debug APK 每次在全新 CI 环境中使用临时调试签名，升级时可能需要先卸载旧包；长期使用建议配置固定的 release 签名。
+两个版本使用不同的 `applicationId`，可以同时安装在同一台设备上。本仓库的 **Releases** 页面也会提供 `agent-checkin-webview-debug.apk` 和 `agent-checkin-nowebview-debug.apk`。Debug APK 每次在全新 CI 环境中使用临时调试签名，升级时可能需要先卸载旧包；长期使用建议配置固定的 release 签名。
 
 工作流文件：`.github/workflows/android.yml`。它使用 JDK 17、Gradle 8.9、Android SDK 35，并分别执行 `assembleWebviewDebug` 和 `assembleNowebviewDebug`。
 
@@ -120,7 +120,7 @@ Android 的省电策略可能延迟后台任务。若发现没有按时签到，
 - 如果设备初始化加密存储失败，会退回到应用私有 SharedPreferences，并在设置页显示警告。
 - 日志中的 JWT、PAT、Cookie 等敏感内容会被脱敏；最多保留 50 条。
 - 退出登录只删除本机凭证；WebView 版还会清空 WebView 的 Cookie。Qoder 建议同时到账号设置中撤销为本应用创建的 PAT；豆包退出不会在服务端退出登录。
-- 无 WebView 版没有内置 WebView，也不会声明或调用 WebView/CookieManager 相关代码；它仍需要网络权限访问各平台官方 HTTPS 接口。
+- 无 WebView 版不包含内置 WebView 登录页，项目源码不引用 `android.webkit` 或 CookieManager；它仍需要网络权限访问各平台官方 HTTPS 接口。
 
 ## 已知限制
 
@@ -133,7 +133,7 @@ Android 的省电策略可能延迟后台任务。若发现没有按时签到，
 
 ## 无 WebView 版本说明
 
-无 WebView 版是独立的 Android product flavor（`nowebview`），与 WebView 版（`webview`）共用 `src/main` 中的签到逻辑和界面；`src/webview` 与 `src/nowebview` 分别提供登录页面、Cookie 访问桥接和文案配置。无 WebView 版不包含任何 `android.webkit` 代码，并使用 `androidx.browser` 来启动 Custom Tabs。
+无 WebView 版是独立的 Android product flavor（`nowebview`），与 WebView 版（`webview`）共用 `src/main` 中的签到逻辑和界面；`src/webview` 与 `src/nowebview` 分别提供登录页面、Cookie 访问桥接和文案配置。无 WebView 版不编译 WebView 登录页和 Cookie 桥接代码，项目源码不使用 `android.webkit`，并使用 `androidx.browser` 来启动 Custom Tabs。
 
 详细可行性和限制见 [`docs/non-webview-feasibility.md`](docs/non-webview-feasibility.md)。
 
