@@ -65,6 +65,7 @@ import com.agentcheckin.android.data.Platform
 import java.net.URI
 import java.util.concurrent.atomic.AtomicReference
 
+@Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(
@@ -73,7 +74,8 @@ fun LoginScreen(
     onPageReady: (String) -> Unit,
     onJsResult: (String) -> Unit,
     onQoderContinue: () -> Unit,
-    onSubmitManualPat: (String) -> Unit
+    onSubmitManualPat: (String) -> Unit,
+    onSubmitDoubaoCookie: (String) -> Unit
 ) {
     val qoder = login.platform == Platform.QODER
     var webView by remember { mutableStateOf<WebView?>(null) }

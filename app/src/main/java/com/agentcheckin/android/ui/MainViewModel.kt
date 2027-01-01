@@ -1,9 +1,10 @@
 package com.agentcheckin.android.ui
 
 import android.app.Application
-import android.webkit.CookieManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.agentcheckin.android.FlavorConfig
+import com.agentcheckin.android.auth.WebSession
 import com.agentcheckin.android.checkin.CheckinRepository
 import com.agentcheckin.android.data.AppSettings
 import com.agentcheckin.android.data.LoginState
@@ -93,7 +94,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     login = LoginState(
                         platform = Platform.QODER,
                         url = QoderApi.LOGIN_URL,
-                        status = "请在页面完成登录，登录后会自动继续"
+                        status = if (FlavorConfig.IS_NO_WEBVIEW) {
+                            "请填写 Qoder Personal Access Token"
+                        } else {
+                            "请在页面完成登录，登录后会自动继续"
+                        }
                     )
                 )
             }
@@ -105,11 +110,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     login = LoginState(
                         platform = Platform.DOUBAO,
                         url = DoubaoApi.LOGIN_URL,
-                        status = "请在页面完成登录，检测到会话后会自动继续"
+                        status = if (FlavorConfig.IS_NO_WEBVIEW) {
+                            "请粘贴豆包网页会话 Cookie"
+                        } else {
+                            "请在页面完成登录，检测到会话后会自动继续"
+                        }
                     )
                 )
             }
-            startDoubaoLoginWatcher(attempt)
+            if (!FlavorConfig.IS_NO_WEBVIEW) startDoubaoLoginWatcher(attempt)
             return
         }
 
@@ -119,7 +128,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     login = LoginState(
                         platform = Platform.WORKBUDDY,
                         url = "",
-                        status = "正在打开 WorkBuddy 登录页...",
+                        status = if (FlavorConfig.IS_NO_WEBVIEW) {
+                            "正在获取 WorkBuddy 授权链接..."
+                        } else {
+                            "正在打开 WorkBuddy 登录页..."
+                        },
                         busy = true
                     )
                 )
@@ -132,7 +145,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         login = LoginState(
                             platform = Platform.WORKBUDDY,
                             url = start.authUrl,
-                            status = "请在页面完成登录，完成后自动签到"
+                            status = if (FlavorConfig.IS_NO_WEBVIEW) {
+                                "请在系统浏览器完成授权，完成后自动签到"
+                            } else {
+                                "请在页面完成登录，完成后自动签到"
+                            }
                         )
                     )
                 }
@@ -172,24 +189,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ) {
                 val login = _uiState.value.login
                 if (login == null || login.platform != Platform.DOUBAO) return@launch
-                val fingerprint = try {
-                    repository.doubaoSessionFingerprint()
+                val cookie = try {
+                    WebSession.cookieFor(DoubaoApi.COOKIE_URLS)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {
                     null
                 }
+                val currentCookie = cookie.orEmpty()
+                val fingerprint = repository.doubaoSessionFingerprint(currentCookie)
                 val now = System.currentTimeMillis()
                 val retryBlockedFingerprint = fingerprint == failedFingerprint &&
                     now - failedAt < DOUBAO_FAILED_RETRY_MS
-                if (!fingerprint.isNullOrBlank() &&
+                if (currentCookie.isNotBlank() &&
+                    !fingerprint.isNullOrBlank() &&
                     !retryBlockedFingerprint &&
                     now - lastAttemptAt >= DOUBAO_VALIDATE_INTERVAL_MS
                 ) {
                     lastAttemptAt = now
                     setLoginStatus("已检测到登录，正在验证会话...", Platform.DOUBAO)
                     try {
-                        val account = repository.saveDoubaoSession()
+                        val account = repository.saveDoubaoSession(currentCookie)
                         if (attempt != loginAttempt) return@launch
                         val current = _uiState.value.login
                         if (current == null || current.platform != Platform.DOUBAO) {
@@ -292,6 +312,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         completeQoderLogin(pat)
     }
 
+    fun submitDoubaoCookie(rawCookie: String) {
+        if (_uiState.value.login?.platform != Platform.DOUBAO) return
+        if (rawCookie.isBlank()) {
+            setMessage("请输入豆包网页会话 Cookie")
+            return
+        }
+        if (doubaoLoginJob?.isActive == true) return
+        val attempt = loginAttempt
+        doubaoLoginJob = viewModelScope.launch {
+            setLoginStatus("正在验证豆包会话 Cookie...", Platform.DOUBAO, busy = true)
+            try {
+                val account = repository.saveDoubaoSession(rawCookie)
+                if (attempt != loginAttempt) return@launch
+                val current = _uiState.value.login
+                if (current == null || current.platform != Platform.DOUBAO) {
+                    return@launch
+                }
+                _uiState.update { state ->
+                    if (state.login?.platform == Platform.DOUBAO) {
+                        state.copy(login = null)
+                    } else {
+                        state
+                    }
+                }
+                refreshStorageState()
+                val accountText = account.label
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { "（$it）" }
+                    ?: ""
+                setMessage("豆包登录成功$accountText，正在签到...")
+                Scheduler.ensureScheduled(getApplication<Application>())
+                runOne(Platform.DOUBAO, showBusy = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (attempt != loginAttempt) return@launch
+                _uiState.update { state ->
+                    val current = state.login
+                    if (current == null || current.platform != Platform.DOUBAO) {
+                        state
+                    } else {
+                        state.copy(
+                            login = current.copy(
+                                busy = false,
+                                status = "Cookie 验证失败：${Redact.text(error.message ?: "请重试")}"
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     private fun startQoderCookieFinish() {
         if (qoderFinishing || qoderLoginJob?.isActive == true) return
         if (qoderCookieJob?.isActive == true) return
@@ -302,10 +375,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun logout(platform: Platform) {
         repository.logout(platform)
-        runCatching {
-            CookieManager.getInstance().removeAllCookies(null)
-            CookieManager.getInstance().flush()
-        }
+        WebSession.clearCookies()
         refreshStorageState()
         setMessage("已退出 ${platform.displayName}")
     }
@@ -410,9 +480,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val login = _uiState.value.login ?: return
         if (login.platform != Platform.QODER) return
         qoderFinishing = true
-        setLoginStatus("正在使用网页会话创建访问令牌...", Platform.QODER)
+        setLoginStatus("正在使用网页会话创建访问令牌...", Platform.QODER, busy = true)
         try {
-            val result = repository.createQoderPatFromCookie()
+            val cookie = try {
+                WebSession.cookieFor(QoderApi.WEB_COOKIE_URLS)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            val result = if (cookie.isNullOrBlank()) {
+                Result.failure<String>(
+                    ApiException("未找到 Qoder 网页登录会话，请先在页面完成登录")
+                )
+            } else {
+                repository.createQoderPatFromCookie(cookie)
+            }
             result.fold(
                 onSuccess = { pat ->
                     completeQoderLogin(pat)
@@ -462,7 +545,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun completeQoderLogin(pat: String) {
         if (qoderLoginJob?.isActive == true) return
         qoderLoginJob = viewModelScope.launch {
-            setLoginStatus("正在验证 Qoder 凭证...", Platform.QODER)
+            setLoginStatus("正在验证 Qoder 凭证...", Platform.QODER, busy = true)
             try {
                 val account = repository.validateQoderPat(pat)
                 if (_uiState.value.login?.platform != Platform.QODER) return@launch
@@ -493,11 +576,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun setLoginStatus(text: String, platform: Platform? = null) {
+    private fun setLoginStatus(
+        text: String,
+        platform: Platform? = null,
+        busy: Boolean = false
+    ) {
         _uiState.update { state ->
             val login = state.login ?: return@update state
             if (platform != null && login.platform != platform) return@update state
-            state.copy(login = login.copy(status = text, busy = false))
+            state.copy(login = login.copy(status = text, busy = busy))
         }
     }
 

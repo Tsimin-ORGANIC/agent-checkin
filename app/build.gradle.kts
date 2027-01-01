@@ -17,8 +17,19 @@ android {
         applicationId = "com.agentcheckin.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
+    }
+
+    flavorDimensions += "ui"
+    productFlavors {
+        create("webview") {
+            dimension = "ui"
+        }
+        create("nowebview") {
+            dimension = "ui"
+            applicationIdSuffix = ".nowebview"
+        }
     }
 
     signingConfigs {
@@ -86,6 +97,8 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    nowebviewImplementation("androidx.browser:browser:1.8.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.agentcheckin.android.FlavorConfig
 import com.agentcheckin.android.data.Platform
 
 @Composable
@@ -70,7 +71,8 @@ fun AppRoot(viewModel: MainViewModel) {
                     onPageReady = viewModel::onPageReady,
                     onJsResult = viewModel::onQoderJsResult,
                     onQoderContinue = viewModel::onQoderContinue,
-                    onSubmitManualPat = viewModel::submitManualPat
+                    onSubmitManualPat = viewModel::submitManualPat,
+                    onSubmitDoubaoCookie = viewModel::submitDoubaoCookie
                 )
             }
 
@@ -112,12 +114,7 @@ fun AppRoot(viewModel: MainViewModel) {
             onDismissRequest = { },
             title = { Text("使用前请了解") },
             text = {
-                Text(
-                    "本应用是非官方个人工具，仅用于你自己账号的每日签到。\n\n" +
-                        "它会在内置网页中完成官方登录，并在本机加密保存令牌或网页会话 Cookie；" +
-                        "不会上传到第三方服务器。自动化操作可能违反平台服务条款，存在账号受限、临时风控或签到失败的风险。\n\n" +
-                        "请勿用于多账号、代签、批量注册或其他超出个人账号范围的用途。继续即表示你已知晓并自行承担风险。"
-                )
+                Text(FlavorConfig.DISCLAIMER)
             },
             confirmButton = {
                 TextButton(onClick = viewModel::acceptDisclaimer) {

@@ -1,6 +1,5 @@
 package com.agentcheckin.android.network
 
-import android.webkit.CookieManager
 import com.agentcheckin.android.data.AccountInfo
 import com.agentcheckin.android.data.CheckinResult
 import com.agentcheckin.android.data.Platform
@@ -20,9 +19,8 @@ import java.util.UUID
 class DoubaoApi(
     private val store: SecureStore
 ) {
-    suspend fun sessionCookieFingerprint(): String? {
-        val cookie = webCookie()
-        if (cookie.isNullOrBlank()) return null
+    fun sessionCookieFingerprint(rawCookie: String?): String? {
+        val cookie = normalizeCookie(rawCookie) ?: return null
         val sessionPairs = cookie.split(";")
             .map { it.trim() }
             .filter { part ->
@@ -38,14 +36,14 @@ class DoubaoApi(
         }
     }
 
-    suspend fun saveSessionFromCookies(): AccountInfo = withContext(Dispatchers.IO) {
-        val cookie = webCookie()
+    suspend fun saveSessionFromCookie(rawCookie: String): AccountInfo = withContext(Dispatchers.IO) {
+        val cookie = normalizeCookie(rawCookie)
         if (!hasSessionCookie(cookie)) {
-            throw ApiException("未找到豆包登录会话，请先在页面完成登录")
+            throw ApiException("未找到豆包登录会话 Cookie，请确认粘贴内容包含 sessionid 等字段")
         }
         val launch = post(cookie!!, LAUNCH_PATH, JSONObject())
         if (launch.authFailed()) {
-            throw ApiException("豆包登录会话无效或已过期，请重新登录")
+            throw ApiException("豆包登录会话无效或已过期，请重新获取 Cookie")
         }
         if (!launch.isOk()) {
             throw ApiException(describe("豆包登录校验失败", launch))
@@ -187,29 +185,23 @@ class DoubaoApi(
         }
     }
 
-    private suspend fun webCookie(): String? {
-        return withContext(Dispatchers.Main.immediate) {
-            val manager = CookieManager.getInstance()
-            manager.flush()
-            val pairs = LinkedHashMap<String, String>()
-            for (url in COOKIE_URLS) {
-                val raw = manager.getCookie(url) ?: continue
-                for (part in raw.split(";")) {
-                    val trimmed = part.trim()
-                    if (trimmed.isEmpty() || !trimmed.contains("=")) continue
-                    val name = trimmed.substringBefore("=").trim()
-                    val value = trimmed.substringAfter("=", "").trim()
-                    if (name.isNotEmpty() && value.isNotEmpty()) {
-                        pairs[name] = value
-                    }
-                }
-            }
-            if (pairs.isEmpty()) {
-                null
-            } else {
-                pairs.entries.joinToString("; ") { "${it.key}=${it.value}" }
+    private fun normalizeCookie(rawCookie: String?): String? {
+        if (rawCookie.isNullOrBlank()) return null
+        val cleaned = rawCookie.trim()
+            .replace(COOKIE_PREFIX, "")
+            .replace(Regex("[\\r\\n]+"), "; ")
+        val pairs = LinkedHashMap<String, String>()
+        for (part in cleaned.split(";")) {
+            val trimmed = part.trim()
+            if (trimmed.isEmpty() || !trimmed.contains("=")) continue
+            val name = trimmed.substringBefore("=").trim()
+            val value = trimmed.substringAfter("=", "").trim()
+            if (name.isNotEmpty() && value.isNotEmpty()) {
+                pairs[name] = value
             }
         }
+        if (pairs.isEmpty()) return null
+        return pairs.entries.joinToString("; ") { "${it.key}=${it.value}" }
     }
 
     private fun hasSessionCookie(cookie: String?): Boolean {
@@ -610,7 +602,9 @@ class DoubaoApi(
                 "(KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36 " +
                 "SamanthaDoubao/$CLIENT_VERSION"
 
-        private val COOKIE_URLS = listOf(
+        private val COOKIE_PREFIX = Regex("^cookie:\\s*", RegexOption.IGNORE_CASE)
+
+        val COOKIE_URLS = listOf(
             SITE,
             "$SITE/",
             "$SITE/chat/",

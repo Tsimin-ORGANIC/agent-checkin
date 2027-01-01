@@ -1,8 +1,6 @@
 package com.agentcheckin.android.network
 
-import android.content.Context
 import android.os.Build
-import android.webkit.CookieManager
 import com.agentcheckin.android.data.AccountInfo
 import com.agentcheckin.android.data.AppSettings
 import com.agentcheckin.android.data.CheckinResult
@@ -17,15 +15,13 @@ import java.time.Instant
 import java.time.OffsetDateTime
 
 class QoderApi(
-    private val context: Context,
     private val store: SecureStore,
     private val settings: AppSettings
 ) {
 
-    suspend fun createPatFromCookie(): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun createPatFromCookie(cookie: String): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val cookie = getWebCookie()
-            if (cookie.isNullOrBlank()) {
+            if (cookie.isBlank()) {
                 return@withContext Result.failure(
                     ApiException("未找到 Qoder 网页登录会话，请先在页面完成登录")
                 )
@@ -154,19 +150,6 @@ class QoderApi(
             )
         } else {
             failure("Qoder 领取失败：${lastError.ifBlank { "接口未返回成功状态" }}")
-        }
-    }
-
-    private suspend fun getWebCookie(): String? {
-        return withContext(Dispatchers.Main.immediate) {
-            val manager = CookieManager.getInstance()
-            manager.flush()
-            listOf(WEB_BASE, "$WEB_BASE/", "$WEB_BASE/account/usage")
-                .mapNotNull { manager.getCookie(it) }
-                .filter { it.isNotBlank() }
-                .distinct()
-                .joinToString("; ")
-                .ifBlank { null }
         }
     }
 
@@ -549,6 +532,12 @@ class QoderApi(
         const val LOGIN_URL =
             "https://qoder.com.cn/users/sign-in?oauth_callback=" +
                 "https%3A%2F%2Fqoder.com.cn%2Faccount%2Fusage"
+
+        val WEB_COOKIE_URLS = listOf(
+            "https://qoder.com.cn",
+            "https://qoder.com.cn/",
+            "https://qoder.com.cn/account/usage"
+        )
 
         private const val WEB_BASE = "https://qoder.com.cn"
         private const val API_BASE = "https://openapi.qoder.com.cn"

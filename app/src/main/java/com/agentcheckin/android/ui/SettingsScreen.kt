@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.agentcheckin.android.BuildConfig
+import com.agentcheckin.android.FlavorConfig
 import com.agentcheckin.android.data.MainUiState
 import com.agentcheckin.android.data.Platform
 import com.agentcheckin.android.data.timeFor
@@ -204,7 +205,8 @@ fun SettingsScreen(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "系统加密存储初始化失败，当前退回到应用私有目录。其他应用无法直接读取，但保护强度较低。建议更新系统 WebView 后重新登录。",
+                                text = "系统加密存储初始化失败，当前退回到应用私有目录。其他应用无法直接读取，但保护强度较低。" +
+                                    FlavorConfig.STORAGE_FALLBACK_HINT,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = warning
                             )
@@ -255,7 +257,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Agent 签到 v${BuildConfig.VERSION_NAME}",
+                        text = "${FlavorConfig.APP_TITLE} v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )

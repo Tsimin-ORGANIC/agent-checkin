@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.agentcheckin.android.FlavorConfig
 import com.agentcheckin.android.data.MainUiState
 import com.agentcheckin.android.data.Platform
 import com.agentcheckin.android.data.PlatformState
@@ -69,7 +70,7 @@ fun HomeScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Agent 签到",
+                        text = FlavorConfig.APP_TITLE,
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -193,7 +194,7 @@ private fun IntroCard() {
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "Web 登录  ·  本机加密  ·  WorkBuddy + Qoder + 豆包",
+                text = FlavorConfig.INTRO_TAGLINE,
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.72f)
             )
@@ -281,7 +282,7 @@ private fun PlatformCard(
                             platformState.accountLabel?.takeIf { it.isNotBlank() }
                                 ?: "已登录"
                         } else {
-                            "点击下方按钮完成网页登录"
+                            FlavorConfig.CARD_LOGIN_HINT
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

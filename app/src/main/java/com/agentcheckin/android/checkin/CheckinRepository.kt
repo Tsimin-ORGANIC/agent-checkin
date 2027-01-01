@@ -27,7 +27,7 @@ class CheckinRepository(context: Context) {
     private val settings = AppSettings(appContext)
     private val store = SecureStore(appContext)
     private val workBuddy = WorkBuddyApi(store)
-    private val qoder = QoderApi(appContext, store, settings)
+    private val qoder = QoderApi(store, settings)
     private val doubao = DoubaoApi(store)
 
     suspend fun checkin(platform: Platform): CheckinResult = CHECKIN_MUTEX.withLock {
@@ -62,8 +62,8 @@ class CheckinRepository(context: Context) {
         return workBuddy.pollLogin(state)
     }
 
-    suspend fun createQoderPatFromCookie(): Result<String> {
-        return qoder.createPatFromCookie()
+    suspend fun createQoderPatFromCookie(cookie: String): Result<String> {
+        return qoder.createPatFromCookie(cookie)
     }
 
     suspend fun validateQoderPat(pat: String): AccountInfo {
@@ -74,12 +74,12 @@ class CheckinRepository(context: Context) {
         return qoder.parsePatFromJs(status, body)
     }
 
-    suspend fun doubaoSessionFingerprint(): String? {
-        return doubao.sessionCookieFingerprint()
+    fun doubaoSessionFingerprint(cookie: String?): String? {
+        return doubao.sessionCookieFingerprint(cookie)
     }
 
-    suspend fun saveDoubaoSession(): AccountInfo {
-        return doubao.saveSessionFromCookies()
+    suspend fun saveDoubaoSession(cookie: String): AccountInfo {
+        return doubao.saveSessionFromCookie(cookie)
     }
 
     fun logout(platform: Platform) {

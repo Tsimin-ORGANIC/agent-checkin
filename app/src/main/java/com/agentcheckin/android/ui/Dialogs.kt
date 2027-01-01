@@ -118,7 +118,7 @@ fun LogoutDialog(
 ) {
     val message = when (platform) {
         Platform.QODER ->
-            "本机将删除 Qoder PAT 和缓存的访问令牌。建议同时到 Qoder 账号设置中撤销名为「Android 自动签到」的 PAT。"
+            "本机将删除 Qoder PAT 和缓存的访问令牌。建议同时到 Qoder 账号设置中撤销为本应用创建的 PAT。"
         Platform.DOUBAO ->
             "本机将删除豆包网页会话 Cookie，但不会在服务端退出登录。下次使用需要重新登录。"
         Platform.WORKBUDDY ->

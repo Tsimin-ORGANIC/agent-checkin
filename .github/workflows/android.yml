@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build debug APKs
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -56,29 +56,45 @@ jobs:
             echo "No KEYSTORE_BASE64 secret; release APK will not be signed."
           fi
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Build debug APKs
+        run: gradle :app:assembleWebviewDebug :app:assembleNowebviewDebug --no-daemon --stacktrace
 
-      - name: Build signed release APK (optional)
+      - name: Build signed release APKs (optional)
         run: |
           if [ -f "$KEYSTORE_FILE" ]; then
-            gradle :app:assembleRelease --no-daemon --stacktrace
+            gradle :app:assembleWebviewRelease :app:assembleNowebviewRelease --no-daemon --stacktrace
           else
             echo "Skipping release build because no signing keystore was provided."
           fi
 
-      - name: Upload debug APK
+      - name: Upload webview debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: agent-checkin-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: agent-checkin-webview-debug
+          path: app/build/outputs/apk/webview/debug/app-webview-debug.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload signed release APK
+      - name: Upload no-WebView debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: agent-checkin-release
-          path: app/build/outputs/apk/release/app-release.apk
+          name: agent-checkin-nowebview-debug
+          path: app/build/outputs/apk/nowebview/debug/app-nowebview-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload signed webview release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-checkin-webview-release
+          path: app/build/outputs/apk/webview/release/app-webview-release.apk
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload signed no-WebView release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-checkin-nowebview-release
+          path: app/build/outputs/apk/nowebview/release/app-nowebview-release.apk
           if-no-files-found: ignore
           retention-days: 30
