@@ -14,9 +14,6 @@ import com.agentcheckin.android.util.TimeUtils
 import java.util.concurrent.TimeUnit
 
 object Scheduler {
-    private const val DEFAULT_WB_TIME = "09:00"
-    private const val DEFAULT_QODER_TIME = "10:05"
-
     fun ensureScheduled(context: Context) {
         val settings = AppSettings(context)
         if (!settings.autoCheckin) {
@@ -115,7 +112,5 @@ object Scheduler {
 
     private fun tag(platform: Platform): String = "auto_${platform.storageKey}"
 
-    private fun defaultTime(platform: Platform): String {
-        return if (platform == Platform.WORKBUDDY) DEFAULT_WB_TIME else DEFAULT_QODER_TIME
-    }
+    private fun defaultTime(platform: Platform): String = platform.defaultTime
 }

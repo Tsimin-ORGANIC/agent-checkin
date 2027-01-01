@@ -116,10 +116,13 @@ fun LogoutDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    val message = if (platform == Platform.QODER) {
-        "本机将删除 Qoder PAT 和缓存的访问令牌。建议同时到 Qoder 账号设置中撤销名为「Android 自动签到」的 PAT。"
-    } else {
-        "本机将删除 WorkBuddy 的登录凭证，但不会在服务端注销会话。下次使用需要重新登录。"
+    val message = when (platform) {
+        Platform.QODER ->
+            "本机将删除 Qoder PAT 和缓存的访问令牌。建议同时到 Qoder 账号设置中撤销名为「Android 自动签到」的 PAT。"
+        Platform.DOUBAO ->
+            "本机将删除豆包网页会话 Cookie，但不会在服务端退出登录。下次使用需要重新登录。"
+        Platform.WORKBUDDY ->
+            "本机将删除 WorkBuddy 的登录凭证，但不会在服务端注销会话。下次使用需要重新登录。"
     }
     AlertDialog(
         onDismissRequest = onDismiss,

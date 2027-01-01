@@ -115,7 +115,11 @@ fun LoginScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (qoder) "网页登录后自动创建访问令牌" else "使用官方网页完成授权",
+                            text = when (login.platform) {
+                                Platform.QODER -> "网页登录后自动创建访问令牌"
+                                Platform.DOUBAO -> "网页登录后自动保存会话并签到"
+                                Platform.WORKBUDDY -> "使用官方网页完成授权"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -363,6 +367,14 @@ private fun LoginStatusBar(
                         Text("重试")
                     }
                 }
+            }
+            if (login.platform == Platform.DOUBAO) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "登录会话（doubao.com Cookie）只保存在本机；仅个人账号支持每日签到，工作版/企业账号可能没有该活动。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (login.platform == Platform.QODER) {
                 Row(

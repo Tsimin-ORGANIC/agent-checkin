@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.agentcheckin.android.BuildConfig
 import com.agentcheckin.android.data.MainUiState
 import com.agentcheckin.android.data.Platform
+import com.agentcheckin.android.data.timeFor
 import com.agentcheckin.android.util.TimeUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -137,37 +138,29 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    TimeRow(
-                        platform = Platform.WORKBUDDY,
-                        time = state.workBuddyTime,
-                        enabled = state.autoCheckin,
-                        onClick = {
-                            showTimePicker(
-                                context = context,
-                                current = state.workBuddyTime,
-                                fallback = "09:00",
-                                onPicked = { onTimeChange(Platform.WORKBUDDY, it) }
-                            )
+                    Platform.entries.forEachIndexed { index, platform ->
+                        if (index > 0) {
+                            Spacer(modifier = Modifier.height(10.dp))
                         }
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    TimeRow(
-                        platform = Platform.QODER,
-                        time = state.qoderTime,
-                        enabled = state.autoCheckin,
-                        onClick = {
-                            showTimePicker(
-                                context = context,
-                                current = state.qoderTime,
-                                fallback = "10:05",
-                                onPicked = { onTimeChange(Platform.QODER, it) }
-                            )
-                        }
-                    )
+                        val time = state.timeFor(platform)
+                        TimeRow(
+                            platform = platform,
+                            time = time,
+                            enabled = state.autoCheckin,
+                            onClick = {
+                                showTimePicker(
+                                    context = context,
+                                    current = time,
+                                    fallback = platform.defaultTime,
+                                    onPicked = { onTimeChange(platform, it) }
+                                )
+                            }
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Qoder 的每日活动通常在 10:00 后才开放，建议保持 10:05 或更晚。系统省电策略可能造成延迟，打开 App 时会自动补签。",
+                        text = "Qoder 的每日活动通常在 10:00 后才开放，建议保持 10:05 或更晚。豆包仅个人账号支持每日签到，签到接口可能因灰度或风控临时拒绝。系统省电策略可能造成延迟，打开 App 时会自动补签。",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -219,7 +212,7 @@ fun SettingsScreen(
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "退出登录会删除本机令牌。Qoder 的 PAT 建议同时到账号设置中撤销。",
+                        text = "退出登录会删除本机保存的令牌或网页会话 Cookie。Qoder 的 PAT 建议同时到账号设置中撤销；豆包不会在服务端退出登录。",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -296,7 +289,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showClearLogs = false },
             title = { Text("清空运行记录？") },
-            text = { Text("只会删除本机的签到历史，不会影响两个平台的账号或已保存的登录状态。") },
+            text = { Text("只会删除本机的签到历史，不会影响各平台的账号或已保存的登录状态。") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -360,7 +353,7 @@ private fun TimeRow(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val accent = if (platform == Platform.WORKBUDDY) WorkBuddyBlue else QoderPurple
+    val accent = platformAccent(platform)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -373,7 +366,7 @@ private fun TimeRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (platform == Platform.WORKBUDDY) "WB" else "Q",
+                text = platformBadge(platform),
                 color = accent,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold

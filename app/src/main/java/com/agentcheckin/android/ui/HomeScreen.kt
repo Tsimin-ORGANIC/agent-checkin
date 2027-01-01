@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.agentcheckin.android.data.MainUiState
 import com.agentcheckin.android.data.Platform
 import com.agentcheckin.android.data.PlatformState
+import com.agentcheckin.android.data.stateFor
 import com.agentcheckin.android.util.TimeUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,32 +102,25 @@ fun HomeScreen(
             item {
                 IntroCard()
             }
-            item {
-                PlatformCard(
-                    platform = Platform.WORKBUDDY,
-                    platformState = state.workBuddy,
-                    accent = WorkBuddyBlue,
-                    onLogin = { onLogin(Platform.WORKBUDDY) },
-                    onCheckin = { onCheckin(Platform.WORKBUDDY) },
-                    onLogout = { onLogoutRequest(Platform.WORKBUDDY) }
-                )
+            Platform.entries.forEach { platform ->
+                item(key = platform.name) {
+                    PlatformCard(
+                        platform = platform,
+                        platformState = state.stateFor(platform),
+                        accent = platformAccent(platform),
+                        onLogin = { onLogin(platform) },
+                        onCheckin = { onCheckin(platform) },
+                        onLogout = { onLogoutRequest(platform) }
+                    )
+                }
             }
             item {
-                PlatformCard(
-                    platform = Platform.QODER,
-                    platformState = state.qoder,
-                    accent = QoderPurple,
-                    onLogin = { onLogin(Platform.QODER) },
-                    onCheckin = { onCheckin(Platform.QODER) },
-                    onLogout = { onLogoutRequest(Platform.QODER) }
-                )
-            }
-            item {
-                val anyBusy = state.workBuddy.busy || state.qoder.busy
-                val bothLoggedIn = state.workBuddy.loggedIn && state.qoder.loggedIn
+                val platformStates = Platform.entries.map { state.stateFor(it) }
+                val anyBusy = platformStates.any { it.busy }
+                val allLoggedIn = platformStates.all { it.loggedIn }
                 Button(
                     onClick = onCheckinAll,
-                    enabled = bothLoggedIn && !anyBusy,
+                    enabled = allLoggedIn && !anyBusy,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
@@ -148,10 +142,10 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(if (anyBusy) "签到中..." else "一键签到")
                 }
-                if (!bothLoggedIn) {
+                if (!allLoggedIn) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "登录两个平台后，可一键完成全部签到。",
+                        text = "登录全部 ${Platform.entries.size} 个平台后，可一键完成全部签到。",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth(),
@@ -199,7 +193,7 @@ private fun IntroCard() {
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "Web 登录  ·  本机加密  ·  WorkBuddy + Qoder",
+                text = "Web 登录  ·  本机加密  ·  WorkBuddy + Qoder + 豆包",
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.72f)
             )
@@ -269,7 +263,7 @@ private fun PlatformCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (platform == Platform.WORKBUDDY) "WB" else "Q",
+                        text = platformBadge(platform),
                         color = accent,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
@@ -341,10 +335,18 @@ private fun PlatformCard(
                 )
             }
 
-            if (platform == Platform.QODER && !platformState.loggedIn) {
+            if (!platformState.loggedIn && platform == Platform.QODER) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "每日 100 Credits 活动通常在 10:00（北京时间）后开放。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (!platformState.loggedIn && platform == Platform.DOUBAO) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "豆包仅个人账号支持每日签到，工作版/企业账号可能没有该活动。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

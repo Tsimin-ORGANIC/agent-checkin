@@ -11,6 +11,10 @@ import com.agentcheckin.android.data.MainUiState
 import com.agentcheckin.android.data.Platform
 import com.agentcheckin.android.data.PlatformState
 import com.agentcheckin.android.data.PollResult
+import com.agentcheckin.android.data.stateFor
+import com.agentcheckin.android.data.withState
+import com.agentcheckin.android.network.ApiException
+import com.agentcheckin.android.network.DoubaoApi
 import com.agentcheckin.android.network.QoderApi
 import com.agentcheckin.android.util.JsonUtils
 import com.agentcheckin.android.util.Redact
@@ -38,6 +42,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var qoderCookieJob: Job? = null
     private var qoderLoginJob: Job? = null
     private var qoderFinishing = false
+    private var doubaoLoginJob: Job? = null
     private var loginAttempt = 0
 
     init {
@@ -65,7 +70,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkinAll() {
-        if (_uiState.value.workBuddy.busy || _uiState.value.qoder.busy) return
+        if (Platform.entries.any { isBusy(it) }) return
         val missing = Platform.entries.filter { !repository.isLoggedIn(it) }
         if (missing.isNotEmpty()) {
             setMessage("请先登录 ${missing.joinToString("、") { it.displayName }}")
@@ -92,6 +97,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
+            return
+        }
+        if (platform == Platform.DOUBAO) {
+            _uiState.update {
+                it.copy(
+                    login = LoginState(
+                        platform = Platform.DOUBAO,
+                        url = DoubaoApi.LOGIN_URL,
+                        status = "请在页面完成登录，检测到会话后会自动继续"
+                    )
+                )
+            }
+            startDoubaoLoginWatcher(attempt)
             return
         }
 
@@ -136,11 +154,88 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         qoderFinishJob?.cancel()
         qoderCookieJob?.cancel()
         qoderLoginJob?.cancel()
+        doubaoLoginJob?.cancel()
         qoderFinishing = false
         _uiState.update { it.copy(login = null) }
     }
 
-    fun onQoderPageReady(url: String) {
+    private fun startDoubaoLoginWatcher(attempt: Int) {
+        doubaoLoginJob?.cancel()
+        doubaoLoginJob = viewModelScope.launch {
+            val deadline = System.currentTimeMillis() + LOGIN_TIMEOUT_MS
+            var failedFingerprint: String? = null
+            var failedAt = 0L
+            var lastAttemptAt = 0L
+            while (isActive &&
+                attempt == loginAttempt &&
+                System.currentTimeMillis() < deadline
+            ) {
+                val login = _uiState.value.login
+                if (login == null || login.platform != Platform.DOUBAO) return@launch
+                val fingerprint = try {
+                    repository.doubaoSessionFingerprint()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+                val now = System.currentTimeMillis()
+                val retryBlockedFingerprint = fingerprint == failedFingerprint &&
+                    now - failedAt < DOUBAO_FAILED_RETRY_MS
+                if (!fingerprint.isNullOrBlank() &&
+                    !retryBlockedFingerprint &&
+                    now - lastAttemptAt >= DOUBAO_VALIDATE_INTERVAL_MS
+                ) {
+                    lastAttemptAt = now
+                    setLoginStatus("已检测到登录，正在验证会话...", Platform.DOUBAO)
+                    try {
+                        val account = repository.saveDoubaoSession()
+                        if (attempt != loginAttempt) return@launch
+                        val current = _uiState.value.login
+                        if (current == null || current.platform != Platform.DOUBAO) {
+                            return@launch
+                        }
+                        _uiState.update { state ->
+                            if (state.login?.platform == Platform.DOUBAO) {
+                                state.copy(login = null)
+                            } else {
+                                state
+                            }
+                        }
+                        refreshStorageState()
+                        val accountText = account.label
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { "（$it）" }
+                            ?: ""
+                        setMessage("豆包登录成功$accountText，正在签到...")
+                        Scheduler.ensureScheduled(getApplication<Application>())
+                        runOne(Platform.DOUBAO, showBusy = true)
+                        return@launch
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        if (attempt != loginAttempt) return@launch
+                        val permanent = error is ApiException
+                        if (permanent) {
+                            failedFingerprint = fingerprint
+                            failedAt = System.currentTimeMillis()
+                        }
+                        setLoginStatus(
+                            "会话验证失败：${Redact.text(error.message ?: "请稍后重试")}" +
+                                if (permanent) "，请重新登录" else "",
+                            Platform.DOUBAO
+                        )
+                    }
+                }
+                delay(1500)
+            }
+            if (isActive && attempt == loginAttempt) {
+                setLoginStatus("登录等待超时，请关闭后重新登录", Platform.DOUBAO)
+            }
+        }
+    }
+
+    fun onPageReady(url: String) {
         val login = _uiState.value.login ?: return
         if (login.platform != Platform.QODER || login.manualPat) return
         if (!isQoderLoggedInUrl(url)) return
@@ -408,22 +503,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun setBusy(platform: Platform, busy: Boolean) {
         _uiState.update { state ->
-            if (platform == Platform.WORKBUDDY) {
-                state.copy(workBuddy = state.workBuddy.copy(busy = busy))
-            } else {
-                state.copy(qoder = state.qoder.copy(busy = busy))
-            }
+            state.withState(platform, state.stateFor(platform).copy(busy = busy))
         }
     }
 
-    private fun isBusy(platform: Platform): Boolean {
-        val state = _uiState.value
-        return if (platform == Platform.WORKBUDDY) {
-            state.workBuddy.busy
-        } else {
-            state.qoder.busy
-        }
-    }
+    private fun isBusy(platform: Platform): Boolean = _uiState.value.stateFor(platform).busy
 
     private fun setMessage(text: String) {
         _uiState.update { it.copy(message = Redact.text(text)) }
@@ -431,28 +515,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun refreshStorageState() {
         _uiState.update { state ->
-            state.copy(
-                workBuddy = platformState(Platform.WORKBUDDY, state.workBuddy.busy),
-                qoder = platformState(Platform.QODER, state.qoder.busy),
+            var updated = state.copy(
                 autoCheckin = settings.autoCheckin,
                 workBuddyTime = settings.workBuddyTime,
                 qoderTime = settings.qoderTime,
+                doubaoTime = settings.doubaoTime,
                 logs = settings.logs(),
                 disclaimerAccepted = settings.disclaimerAccepted
             )
+            for (platform in Platform.entries) {
+                updated = updated.withState(
+                    platform,
+                    platformState(platform, state.stateFor(platform).busy)
+                )
+            }
+            updated
         }
     }
 
     private fun initialState(): MainUiState {
-        return MainUiState(
-            workBuddy = platformState(Platform.WORKBUDDY, false),
-            qoder = platformState(Platform.QODER, false),
+        var state = MainUiState(
             autoCheckin = settings.autoCheckin,
             workBuddyTime = settings.workBuddyTime,
             qoderTime = settings.qoderTime,
+            doubaoTime = settings.doubaoTime,
             logs = settings.logs(),
             disclaimerAccepted = settings.disclaimerAccepted
         )
+        for (platform in Platform.entries) {
+            state = state.withState(platform, platformState(platform, false))
+        }
+        return state
     }
 
     private fun platformState(platform: Platform, busy: Boolean): PlatformState {
@@ -488,6 +581,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val LOGIN_TIMEOUT_MS = 180_000L
+        private const val DOUBAO_VALIDATE_INTERVAL_MS = 4_000L
+        private const val DOUBAO_FAILED_RETRY_MS = 12_000L
         private val TIME_PATTERN = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
     }
 }

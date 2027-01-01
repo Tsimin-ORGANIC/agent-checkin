@@ -22,6 +22,11 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_QODER_TIME, "10:05") ?: "10:05"
         set(value) = prefs.edit().putString(KEY_QODER_TIME, value).apply()
 
+    var doubaoTime: String
+        get() = prefs.getString(KEY_DOUBAO_TIME, Platform.DOUBAO.defaultTime)
+            ?: Platform.DOUBAO.defaultTime
+        set(value) = prefs.edit().putString(KEY_DOUBAO_TIME, value).apply()
+
     var disclaimerAccepted: Boolean
         get() = prefs.getBoolean(KEY_DISCLAIMER, false)
         set(value) = prefs.edit().putBoolean(KEY_DISCLAIMER, value).apply()
@@ -36,12 +41,18 @@ class AppSettings(context: Context) {
         }
         set(value) = prefs.edit().putString(KEY_QODER_MACHINE_ID, value).apply()
 
-    fun timeFor(platform: Platform): String {
-        return if (platform == Platform.WORKBUDDY) workBuddyTime else qoderTime
+    fun timeFor(platform: Platform): String = when (platform) {
+        Platform.WORKBUDDY -> workBuddyTime
+        Platform.QODER -> qoderTime
+        Platform.DOUBAO -> doubaoTime
     }
 
     fun setTimeFor(platform: Platform, value: String) {
-        if (platform == Platform.WORKBUDDY) workBuddyTime = value else qoderTime = value
+        when (platform) {
+            Platform.WORKBUDDY -> workBuddyTime = value
+            Platform.QODER -> qoderTime = value
+            Platform.DOUBAO -> doubaoTime = value
+        }
     }
 
     fun lastSuccessDay(platform: Platform): String? {
@@ -119,6 +130,7 @@ class AppSettings(context: Context) {
         private const val KEY_AUTO = "auto_checkin"
         private const val KEY_WB_TIME = "wb_time"
         private const val KEY_QODER_TIME = "qoder_time"
+        private const val KEY_DOUBAO_TIME = "doubao_time"
         private const val KEY_DISCLAIMER = "disclaimer_accepted"
         private const val KEY_QODER_MACHINE_ID = "qoder_machine_id"
         private const val KEY_LAST_SUCCESS_PREFIX = "last_success_"

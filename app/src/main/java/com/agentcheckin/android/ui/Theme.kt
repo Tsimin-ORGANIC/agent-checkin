@@ -6,11 +6,25 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.agentcheckin.android.data.Platform
 
 val WorkBuddyBlue = Color(0xFF2F6BFF)
 val QoderPurple = Color(0xFF7B5CFF)
+val DoubaoTeal = Color(0xFF0E9F9F)
 val SuccessGreen = Color(0xFF0E7A52)
 val WarningAmber = Color(0xFF9A5B00)
+
+fun platformAccent(platform: Platform): Color = when (platform) {
+    Platform.WORKBUDDY -> WorkBuddyBlue
+    Platform.QODER -> QoderPurple
+    Platform.DOUBAO -> DoubaoTeal
+}
+
+fun platformBadge(platform: Platform): String = when (platform) {
+    Platform.WORKBUDDY -> "WB"
+    Platform.QODER -> "Q"
+    Platform.DOUBAO -> "豆"
+}
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF3157E8),

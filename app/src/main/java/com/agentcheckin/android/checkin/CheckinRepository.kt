@@ -10,6 +10,7 @@ import com.agentcheckin.android.data.Platform
 import com.agentcheckin.android.data.PollResult
 import com.agentcheckin.android.data.SecureStore
 import com.agentcheckin.android.network.ApiException
+import com.agentcheckin.android.network.DoubaoApi
 import com.agentcheckin.android.network.QoderApi
 import com.agentcheckin.android.network.WorkBuddyApi
 import com.agentcheckin.android.util.Redact
@@ -27,12 +28,14 @@ class CheckinRepository(context: Context) {
     private val store = SecureStore(appContext)
     private val workBuddy = WorkBuddyApi(store)
     private val qoder = QoderApi(appContext, store, settings)
+    private val doubao = DoubaoApi(store)
 
     suspend fun checkin(platform: Platform): CheckinResult = CHECKIN_MUTEX.withLock {
         val result = try {
             when (platform) {
                 Platform.WORKBUDDY -> workBuddy.checkin()
                 Platform.QODER -> qoder.checkin()
+                Platform.DOUBAO -> doubao.checkin()
             }
         } catch (error: CancellationException) {
             throw error
@@ -71,11 +74,19 @@ class CheckinRepository(context: Context) {
         return qoder.parsePatFromJs(status, body)
     }
 
+    suspend fun doubaoSessionFingerprint(): String? {
+        return doubao.sessionCookieFingerprint()
+    }
+
+    suspend fun saveDoubaoSession(): AccountInfo {
+        return doubao.saveSessionFromCookies()
+    }
+
     fun logout(platform: Platform) {
-        if (platform == Platform.WORKBUDDY) {
-            store.clearWorkBuddy()
-        } else {
-            store.clearQoder()
+        when (platform) {
+            Platform.WORKBUDDY -> store.clearWorkBuddy()
+            Platform.QODER -> store.clearQoder()
+            Platform.DOUBAO -> store.clearDoubao()
         }
     }
 
@@ -100,10 +111,10 @@ class CheckinRepository(context: Context) {
             )
         )
         if (result.needsLogin) {
-            if (platform == Platform.WORKBUDDY) {
-                store.clearWorkBuddySession()
-            } else {
-                store.clearQoderSession()
+            when (platform) {
+                Platform.WORKBUDDY -> store.clearWorkBuddySession()
+                Platform.QODER -> store.clearQoderSession()
+                Platform.DOUBAO -> store.clearDoubaoSession()
             }
         }
     }

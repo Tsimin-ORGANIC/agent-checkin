@@ -71,16 +71,28 @@ class SecureStore(context: Context) {
         get() = prefs.getString(KEY_QODER_LABEL, null)
         set(value) = prefs.edit().putString(KEY_QODER_LABEL, value).apply()
 
-    fun isLoggedIn(platform: Platform): Boolean {
-        return if (platform == Platform.WORKBUDDY) {
-            !wbAccessToken.isNullOrBlank()
-        } else {
-            !qoderPat.isNullOrBlank()
-        }
+    var doubaoCookie: String?
+        get() = prefs.getString(KEY_DOUBAO_COOKIE, null)
+        set(value) = prefs.edit().putString(KEY_DOUBAO_COOKIE, value).apply()
+
+    var doubaoUid: String?
+        get() = prefs.getString(KEY_DOUBAO_UID, null)
+        set(value) = prefs.edit().putString(KEY_DOUBAO_UID, value).apply()
+
+    var doubaoLabel: String?
+        get() = prefs.getString(KEY_DOUBAO_LABEL, null)
+        set(value) = prefs.edit().putString(KEY_DOUBAO_LABEL, value).apply()
+
+    fun isLoggedIn(platform: Platform): Boolean = when (platform) {
+        Platform.WORKBUDDY -> !wbAccessToken.isNullOrBlank()
+        Platform.QODER -> !qoderPat.isNullOrBlank()
+        Platform.DOUBAO -> !doubaoCookie.isNullOrBlank()
     }
 
-    fun labelFor(platform: Platform): String? {
-        return if (platform == Platform.WORKBUDDY) wbLabel else qoderLabel
+    fun labelFor(platform: Platform): String? = when (platform) {
+        Platform.WORKBUDDY -> wbLabel
+        Platform.QODER -> qoderLabel
+        Platform.DOUBAO -> doubaoLabel
     }
 
     fun clearWorkBuddySession() {
@@ -121,6 +133,22 @@ class SecureStore(context: Context) {
             .apply()
     }
 
+    fun clearDoubaoSession() {
+        prefs.edit()
+            .remove(KEY_DOUBAO_COOKIE)
+            .remove(KEY_DOUBAO_UID)
+            .remove(KEY_DOUBAO_LABEL)
+            .apply()
+    }
+
+    fun clearDoubao() {
+        prefs.edit()
+            .remove(KEY_DOUBAO_COOKIE)
+            .remove(KEY_DOUBAO_UID)
+            .remove(KEY_DOUBAO_LABEL)
+            .apply()
+    }
+
     companion object {
         private const val KEY_WB_ACCESS = "wb_access_token"
         private const val KEY_WB_REFRESH = "wb_refresh_token"
@@ -133,5 +161,8 @@ class SecureStore(context: Context) {
         private const val KEY_QODER_EXPIRES = "qoder_job_expires_at"
         private const val KEY_QODER_UID = "qoder_uid"
         private const val KEY_QODER_LABEL = "qoder_label"
+        private const val KEY_DOUBAO_COOKIE = "doubao_cookie"
+        private const val KEY_DOUBAO_UID = "doubao_uid"
+        private const val KEY_DOUBAO_LABEL = "doubao_label"
     }
 }
