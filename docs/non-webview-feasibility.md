@@ -28,7 +28,7 @@ GitHub Actions 同时构建两个可并存的 APK：
 - `app/src/main`：公共签到 API、数据模型、加密存储、WorkManager 调度、界面和 ViewModel，不引用 `android.webkit`。
 - `app/src/webview`：WebView 登录页、`CookieManager` 会话读取/清理、WebView 版文案。
 - `app/src/nowebview`：系统浏览器授权等待页、Qoder PAT 输入页、豆包 Cookie 输入页、无 WebView 会话桥接（空实现）、无 WebView 版文案。
-- 无 WebView 版只额外依赖 `androidx.browser` 用于 Custom Tabs；不引入任何 WebView 组件或 WebView 权限声明。
+- 无 WebView 版使用 `androidx.browser` 启动 Custom Tabs；不引入任何 WebView 组件或 WebView 权限声明。
 
 ## 分平台说明
 

@@ -133,7 +133,7 @@ Android 的省电策略可能延迟后台任务。若发现没有按时签到，
 
 ## 无 WebView 版本说明
 
-无 WebView 版是独立的 Android product flavor（`nowebview`），与 WebView 版（`webview`）共用 `src/main` 中的签到逻辑和界面；`src/webview` 与 `src/nowebview` 分别提供登录页面、Cookie 访问桥接和文案配置。无 WebView 版不编译任何 `android.webkit` 代码，只额外依赖 `androidx.browser` 来启动 Custom Tabs。
+无 WebView 版是独立的 Android product flavor（`nowebview`），与 WebView 版（`webview`）共用 `src/main` 中的签到逻辑和界面；`src/webview` 与 `src/nowebview` 分别提供登录页面、Cookie 访问桥接和文案配置。无 WebView 版不包含任何 `android.webkit` 代码，并使用 `androidx.browser` 来启动 Custom Tabs。
 
 详细可行性和限制见 [`docs/non-webview-feasibility.md`](docs/non-webview-feasibility.md)。
 
